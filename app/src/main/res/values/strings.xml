@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">حساب و کتاب</string>
+    <string name="quick_add">ثبت سریع مصرف امروز</string>
+    <string name="add_expense">＋ ثبت مصرف</string>
+</resources>

@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="120dp" android:minHeight="48dp" android:targetCellWidth="2" android:targetCellHeight="1"
+    android:resizeMode="horizontal" android:initialLayout="@layout/expense_widget"
+    android:previewLayout="@layout/expense_widget" android:description="@string/quick_add"
+    android:updatePeriodMillis="0" android:widgetCategory="home_screen"/>

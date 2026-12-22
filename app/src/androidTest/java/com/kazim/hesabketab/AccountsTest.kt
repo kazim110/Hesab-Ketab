@@ -1,0 +1,272 @@
+package com.kazim.hesabketab
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.*
+
+class AccountsTest {
+    @get:Rule val ui = createComposeRule()
+    private val prefs = InstrumentationRegistry.getInstrumentation().targetContext
+        .getSharedPreferences("ui-test-only", 0)
+
+    private lateinit var store: MonthStore
+
+    @Before fun open() {
+        prefs.edit().clear().commit()
+        store = MonthStore(prefs)
+        ui.setContent { AccountTheme(false) { Accounts(store, prefs = prefs) } }
+    }
+
+    private fun tap(text: String) = ui.onNode(hasText(text) or hasContentDescription(text)).performClick()
+    private fun field(i: Int) = ui.onAllNodes(hasSetTextAction())[i]
+    private fun add() = ui.onNodeWithContentDescription("ثبت مصرف", substring = true).performClick()
+    private fun checkAmount(value: String) {
+        ui.onAllNodesWithText("$value افغانی", substring = true).assertCountEquals(1)
+    }
+
+    @Test fun daily() {
+        tap("روزانه")
+        add()
+        field(0).performTextInput("نان")
+        for (bad in listOf("0", "-2", "1.234")) {
+            field(1).performTextReplacement(bad)
+            ui.onNodeWithText("ذخیره").assertIsNotEnabled()
+        }
+        field(1).performTextReplacement("۲۳٫۵")
+        tap("ذخیره")
+        ui.onAllNodesWithText("۲۳.۵ افغانی", substring = true).assertAny(hasText("۲۳.۵ افغانی", substring = true))
+        tap("نان")
+        field(0).performTextReplacement("آرد")
+        field(1).performTextReplacement("32")
+        tap("ذخیره")
+        tap("ماه بعد")
+        ui.onNodeWithText("آرد").assertDoesNotExist()
+        tap("امروز")
+        tap("آرد")
+        tap("حذف مصرف")
+        tap("انصراف")
+        tap("آرد")
+        tap("حذف مصرف")
+        tap("حذف")
+        ui.onNodeWithText("آرد").assertDoesNotExist()
+        ui.onNodeWithText("هنوز مصرفی ثبت نشده است.").assertExists()
+    }
+
+    @Test fun dailyUpdatesMonthlyAndHome() {
+        tap("روزانه")
+        add()
+        field(0).performTextInput("نان")
+        field(1).performTextInput("65")
+        tap("ذخیره")
+        tap("ماهانه")
+        checkAmount("-۶۵")
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("جمع مصارف روزانه"))
+        ui.onAllNodesWithText("۶۵ افغانی", substring = true).onLast().performScrollTo().performClick()
+        tap("نان")
+        field(1).performTextReplacement("75")
+        tap("ذخیره")
+        ui.onAllNodesWithText("خانه").onLast().performClick()
+        checkAmount("-۷۵")
+        tap("ماهانه")
+        checkAmount("-۷۵")
+        tap("ماه بعد")
+        ui.onNodeWithText("-۷۵ افغانی", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun savingsGoalAndActualAreIndependent() {
+        ui.onNodeWithText("تعیین هدف ماه").performScrollTo().performClick()
+        field(0).performTextReplacement("300")
+        tap("ذخیره")
+        ui.onNodeWithText("＋ پس‌انداز ماه").performScrollTo().performClick()
+        field(0).performTextInput("سفر")
+        field(1).performTextInput("100")
+        tap("ذخیره")
+        checkAmount("-۱۰۰")
+        ui.onNodeWithText("＋ پس‌انداز ماه").performScrollTo().performClick()
+        field(0).performTextInput("خانه نو")
+        field(1).performTextInput("200")
+        tap("ذخیره")
+        ui.onNodeWithText("به هدف این ماه رسیدید.").performScrollTo().assertIsDisplayed()
+        checkAmount("-۳۰۰")
+        tap("ماه بعد")
+        ui.onNodeWithText("سفر").assertDoesNotExist()
+        ui.onNodeWithText("تعیین هدف ماه").performScrollTo().assertIsDisplayed()
+        tap("ماه قبل")
+        ui.onNodeWithText("سفر").performScrollTo().performClick()
+        field(1).performTextReplacement("50")
+        tap("ذخیره")
+        checkAmount("-۲۵۰")
+        ui.onNodeWithText("ویرایش هدف ماه").performScrollTo().performClick()
+        field(0).performTextReplacement("0")
+        tap("ذخیره")
+        checkAmount("-۲۵۰")
+        ui.onNodeWithText("سفر").assertExists()
+    }
+
+    @Test fun monthly() {
+        tap("ماهانه")
+        tap("تنظیم موجودی اول ماه")
+        field(0).performTextReplacement("100")
+        tap("ذخیره")
+        add()
+        field(0).performTextInput("کرایه")
+        field(1).performTextInput("125")
+        tap("ذخیره")
+        ui.onNodeWithText("کرایه").performScrollTo().assertIsDisplayed()
+        tap("روزانه")
+        add()
+        field(0).performTextInput("کرایه")
+        field(1).performTextInput("150")
+        tap("ذخیره")
+        ui.onNodeWithText("۸۳.۳٪ مطابق برنامهٔ ماه").assertExists()
+        tap("ماهانه")
+        checkAmount("-۵۰")
+        ui.onNodeWithText("کرایه").performScrollTo().performClick()
+        field(1).performTextReplacement("200")
+        tap("ذخیره")
+        ui.onNodeWithText("۱۰۰٪ مطابق برنامهٔ ماه").assertExists()
+        ui.onNodeWithText("کرایه").performScrollTo().performClick()
+        ui.onNodeWithText("حذف از برنامه").performScrollTo().performClick()
+        tap("حذف")
+        checkAmount("-۵۰")
+        tap("روزانه")
+        ui.onNodeWithText("کرایه").assertExists()
+    }
+
+    @Test fun dashboard() {
+        tap("＋ درآمد")
+        field(0).performTextInput("معاش")
+        field(1).performTextInput("1000")
+        tap("ذخیره")
+        tap("＋ پس‌انداز ماه")
+        field(0).performTextInput("سفر")
+        field(1).performTextInput("200")
+        tap("ذخیره")
+        checkAmount("۸۰۰")
+        ui.onNodeWithText("تنظیم سقف مصرف").performScrollTo().performClick()
+        field(0).performTextReplacement("600")
+        tap("ذخیره")
+        ui.onNodeWithText("تعیین هدف ماه").performScrollTo().performClick()
+        field(0).performTextReplacement("300")
+        tap("ذخیره")
+        ui.onNodeWithText("باقی‌مانده تا هدف").performScrollTo().assertIsDisplayed()
+        checkAmount("۸۰۰")
+        ui.onNodeWithText("جستجو").performScrollTo().performClick()
+        field(0).performTextInput("سفر")
+        ui.onNodeWithText("۱ نتیجه").assertExists()
+        tap("قرض‌ها")
+        tap("＋ قرض داده")
+        field(0).performTextInput("علی")
+        field(1).performTextInput("150")
+        field(2).performTextReplacement("50")
+        tap("ذخیره")
+        ui.onNodeWithText("علی", substring = true).performClick()
+        tap("تسویهٔ کامل")
+        tap("ذخیره")
+        ui.onNodeWithText("تسویه شد", substring = true).assertExists()
+        tap("خلاصه")
+        ui.onNodeWithText("تنظیم موجودی اول ماه").performScrollTo().performClick()
+        ui.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        tap("انصراف")
+        tap("گزارش")
+        ui.onNodeWithText("مصارف شش ماه اخیر").assertExists()
+    }
+
+    @Test fun migrationRepeatAndRestore() {
+        val m = 16900
+        prefs.edit().putString("$m", """{"funds":"350","rows":[[2,"نان","15"]]}""").commit()
+        val original = store.load(m)
+        Assert.assertEquals("335", original.available.toPlainString())
+        val rent = Entry(0, "کرایه", 200.toBigDecimal(), repeatId = "rent", repeats = true)
+        store.save(m, original.copy(entries = original.entries + rent))
+        val next = store.load(m+1)
+        Assert.assertEquals("200", next.spent.toPlainString())
+        store.save(m+1, next.copy(funds = 500.toBigDecimal()))
+        Assert.assertEquals(1, store.load(m+1).entries.size)
+        val bytes = Backup.encrypt(store.backup(), "test1234")
+        store.save(m+1, Ledger(skipped = setOf("rent")))
+        Assert.assertEquals(0, store.load(m+2).entries.size)
+        store.restore(Backup.decrypt(bytes, "test1234"))
+        Assert.assertEquals(1, store.load(m+2).entries.size)
+        Assert.assertTrue(runCatching { store.restore("""{"version":1,"months":{"16900":"bad"}}""") }.isFailure)
+        Assert.assertEquals("300", store.load(m+1).available.toPlainString())
+    }
+
+    @Test fun categoriesBudgetAndRecurrence() {
+        tap("ماهانه")
+        add()
+        field(0).performTextInput("کرایه")
+        field(1).performTextInput("800")
+        ui.onAllNodesWithText("خانه").onLast().performClick()
+        ui.onNode(isOff()).performClick()
+        tap("ذخیره")
+        tap("ماه بعد")
+        ui.onNodeWithText("کرایه").assertExists()
+        tap("ماه قبل")
+        tap("روزانه")
+        add()
+        field(0).performTextInput("کرایه")
+        field(1).performTextInput("800")
+        tap("ذخیره")
+        ui.onAllNodesWithText("خانه").onLast().performClick()
+        ui.onNodeWithText("تنظیم سقف مصرف").performScrollTo().performClick()
+        field(0).performTextReplacement("1000")
+        tap("ذخیره")
+        ui.onNodeWithText("حداقل ۸۰٪ سقف مصرف استفاده شده است").performScrollTo().assertIsDisplayed()
+        tap("گزارش")
+        ui.onAllNodesWithText("خانه").assertCountEquals(2)
+        tap("جستجو")
+        field(2).performTextInput("801")
+        ui.onNodeWithText("۰ نتیجه").assertExists()
+        field(2).performTextReplacement("800")
+        field(3).performTextReplacement("800")
+        ui.onNodeWithText("۲ نتیجه").assertExists()
+        field(1).performTextReplacement("3")
+        ui.onNodeWithText("۰ نتیجه").assertExists()
+    }
+
+    @Test fun privacyAndCurrencies() {
+        tap("＋ درآمد")
+        field(0).performTextInput("معاش")
+        field(1).performTextInput("2500")
+        tap("ذخیره")
+        for (unit in currencies) {
+            ui.runOnIdle { store.chooseCurrency(unit) }
+            ui.onAllNodesWithText("۲,۵۰۰ $unit", substring = true).onFirst().assertIsDisplayed()
+            tap("پنهان کردن مبلغ‌ها")
+            ui.onAllNodesWithText(unit, substring = true).assertCountEquals(0)
+            Assert.assertTrue(prefs.getBoolean("hide", false))
+            tap("نمایش مبلغ‌ها")
+            ui.onAllNodesWithText("۲,۵۰۰ $unit", substring = true).onFirst().assertIsDisplayed()
+            Assert.assertEquals(unit, MonthStore(prefs).currency)
+            val backup = store.backup()
+            store.chooseCurrency("افغانی")
+            store.restore(backup)
+            Assert.assertEquals(unit, store.currency)
+        }
+    }
+
+    @Test fun choosePlanAndKeepLinksInBackup() {
+        tap("ماهانه")
+        add()
+        field(0).performTextInput("خوراک خانه")
+        field(1).performTextInput("1000")
+        tap("ذخیره")
+        tap("روزانه")
+        add()
+        field(0).performTextInput("برنج")
+        field(1).performTextInput("800")
+        ui.onNodeWithText("خارج از فهرست").performScrollTo().performClick()
+        ui.onNodeWithText("خوراک خانه").performClick()
+        ui.onNodeWithText("۲۰۰ افغانی باقی مانده", substring = true).assertExists()
+        tap("ذخیره")
+        ui.onNodeWithText("۱۰۰٪ مطابق برنامهٔ ماه").assertExists()
+        val snapshot = store.backup()
+        val month = store.monthsSaved().single()
+        store.restore(snapshot)
+        val data = store.load(month)
+        Assert.assertEquals(800.toBigDecimal(), data.spent)
+        Assert.assertEquals(800.toBigDecimal(), PlanComparison(data.entries).total.within)
+    }
+}

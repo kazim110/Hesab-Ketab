@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.HesabKetab" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+    </style>
+    <style name="Theme.HesabKetab.Start">
+        <item name="android:windowBackground">@drawable/launch_screen</item>
+    </style>
+</resources>

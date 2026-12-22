@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.HesabKetab.Start">
+        <item name="android:windowSplashScreenBackground">#777BF4</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>
